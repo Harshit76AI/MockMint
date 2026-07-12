@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MockMint — AI Mock Interview Platform</title>
+
+  <!-- Bootstrap 5.3 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+
+<body>
+
+<!-- ========================================================
+     TOP NAVIGATION BAR
+     ======================================================== -->
+<nav class="navbar navbar-expand-lg mm-navbar">
+  <div class="container-fluid px-4">
+    <!-- Brand -->
+    <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+      <span class="mm-logo-icon"><i class="bi bi-cpu-fill"></i></span>
+      <span class="mm-brand-text">Mock<span class="mm-accent">Mint</span></span>
+    </a>
+
+    <!-- Tagline (desktop only) -->
+    <span class="d-none d-lg-block mm-tagline">
+      Powered by IBM Watsonx.ai &amp; Granite Models
+    </span>
+
+    <!-- Nav items -->
+    <div class="d-flex align-items-center gap-3 ms-auto">
+      <!-- Stress Level Selector -->
+      <div class="d-flex align-items-center gap-2">
+        <label class="mm-label d-none d-md-block" for="stressSelector">
+          <i class="bi bi-speedometer2"></i> Mode
+        </label>
+        <select id="stressSelector" class="form-select form-select-sm mm-stress-select">
+          {% for key, level in stress_levels.items() %}
+          <option value="{{ key }}" {% if key == 'standard_technical' %}selected{% endif %}>
+            {{ level.label }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- New Session button -->
+      <button id="newSessionBtn" class="btn btn-sm mm-btn-ghost" title="Start fresh session">
+        <i class="bi bi-arrow-counterclockwise"></i>
+        <span class="d-none d-md-inline ms-1">New Session</span>
+      </button>
+
+      <!-- Tab toggle buttons -->
+      <div class="mm-tab-pills" role="tablist">
+        <button class="mm-tab-pill active" data-tab="chat" title="Interview Chat">
+          <i class="bi bi-chat-dots-fill"></i>
+        </button>
+        <button class="mm-tab-pill" data-tab="analytics" title="Analytics Dashboard">
+          <i class="bi bi-bar-chart-line-fill"></i>
+        </button>
+        <button class="mm-tab-pill" data-tab="profile" title="Profile Manager">
+          <i class="bi bi-person-circle"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ========================================================
+     MAIN CONTENT WRAPPER
+     ======================================================== -->
+<main class="mm-main container-fluid px-0">
+
+  <!-- ======================================================
+       PANEL: INTERVIEW CHAT
+       ====================================================== -->
+  <section id="panel-chat" class="mm-panel active">
+    <div class="mm-chat-layout">
+
+      <!-- Chat window -->
+      <div class="mm-chat-pane glass-card">
+        <!-- Chat header -->
+        <div class="mm-chat-header">
+          <div class="d-flex align-items-center gap-3">
+            <div class="mm-avatar-ring">
+              <div class="mm-avatar">
+                <i class="bi bi-robot"></i>
+              </div>
+              <span class="mm-status-dot" id="statusDot"></span>
+            </div>
+            <div>
+              <div class="mm-chat-title">MockMint Interviewer</div>
+              <div class="mm-chat-subtitle" id="modeLabel">Standard Technical Interview</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="mm-turn-badge" id="turnBadge">Turn 0</span>
+          </div>
+        </div>
+
+        <!-- Messages container -->
+        <div class="mm-messages" id="chatMessages">
+          <!-- Welcome splash -->
+          <div class="mm-welcome" id="welcomeSplash">
+            <div class="mm-welcome-icon">
+              <i class="bi bi-stars"></i>
+            </div>
+            <h4>Ready to ace your interview?</h4>
+            <p>Choose a stress level from the top bar, fill in your profile (optional), and hit <strong>Start Interview</strong> to begin your AI-powered mock session.</p>
+            <button id="startInterviewBtn" class="btn mm-btn-primary mt-3">
+              <i class="bi bi-play-circle-fill me-2"></i>Start Interview
+            </button>
+          </div>
+        </div>
+
+        <!-- Typing indicator -->
+        <div class="mm-typing-indicator d-none" id="typingIndicator">
+          <div class="mm-typing-avatar"><i class="bi bi-robot"></i></div>
+          <div class="mm-typing-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="mm-typing-text">Interviewer is thinking…</span>
+        </div>
+
+        <!-- Input area -->
+        <div class="mm-input-area">
+          <div class="mm-input-wrapper">
+            <textarea
+              id="userInput"
+              class="mm-input"
+              rows="1"
+              placeholder="Type your answer here… (Shift+Enter for new line)"
+              disabled
+            ></textarea>
+            <div class="mm-input-actions">
+              <button id="sendBtn" class="mm-send-btn" disabled title="Send (Enter)">
+                <i class="bi bi-send-fill"></i>
+              </button>
+            </div>
+          </div>
+          <div class="mm-input-footer">
+            <span class="mm-hint"><i class="bi bi-keyboard"></i> Enter to send · Shift+Enter for new line</span>
+            <span id="charCount" class="mm-char-count">0 / 2000</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side score panel (live during chat) -->
+      <div class="mm-score-sidebar">
+        <div class="glass-card mm-score-card">
+          <div class="mm-score-card-header">
+            <i class="bi bi-lightning-charge-fill"></i> Live Score
+          </div>
+          <div class="mm-score-list" id="liveScores">
+            <div class="mm-score-item">
+              <span class="mm-score-label">Technical</span>
+              <div class="mm-score-bar-wrap">
+                <div class="mm-score-bar" id="bar-technical" style="width:0%"></div>
+              </div>
+              <span class="mm-score-val" id="val-technical">–</span>
+            </div>
+            <div class="mm-score-item">
+              <span class="mm-score-label">Clarity</span>
+              <div class="mm-score-bar-wrap">
+                <div class="mm-score-bar clarity" id="bar-clarity" style="width:0%"></div>
+              </div>
+              <span class="mm-score-val" id="val-clarity">–</span>
+            </div>
+            <div class="mm-score-item">
+              <span class="mm-score-label">Tone</span>
+              <div class="mm-score-bar-wrap">
+                <div class="mm-score-bar tone" id="bar-tone" style="width:0%"></div>
+              </div>
+              <span class="mm-score-val" id="val-tone">–</span>
+            </div>
+            <div class="mm-score-divider"></div>
+            <div class="mm-overall-score" id="overallScore">
+              <div class="mm-overall-label">Overall</div>
+              <div class="mm-overall-num" id="overallNum">–</div>
+              <div class="mm-overall-sub">/ 10</div>
+            </div>
+          </div>
+          <div class="mm-feedback-box" id="feedbackBox">
+            <i class="bi bi-chat-square-quote"></i>
+            <span id="feedbackText">Feedback will appear after your first answer.</span>
+          </div>
+        </div>
+
+        <!-- Adaptive Pivot Status -->
+        <div class="glass-card mm-pivot-card mt-3" id="pivotCard">
+          <div class="mm-pivot-header">
+            <i class="bi bi-shuffle"></i> Adaptive Pivot
+          </div>
+          <div class="mm-pivot-status" id="pivotStatus">
+            <span class="mm-pivot-neutral">Monitoring your performance…</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       PANEL: ANALYTICS DASHBOARD
+       ====================================================== -->
+  <section id="panel-analytics" class="mm-panel">
+    <div class="container-lg py-4">
+      <div class="mm-section-header">
+        <h2><i class="bi bi-bar-chart-line-fill mm-accent-icon"></i> Performance Analytics</h2>
+        <p class="mm-section-sub">Real-time performance ledger powered by IBM Granite evaluation</p>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="row g-3 mb-4" id="kpiRow">
+        <div class="col-6 col-md-3">
+          <div class="mm-kpi-card glass-card">
+            <div class="mm-kpi-icon tech"><i class="bi bi-code-slash"></i></div>
+            <div class="mm-kpi-value" id="kpi-technical">–</div>
+            <div class="mm-kpi-label">Technical Avg</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="mm-kpi-card glass-card">
+            <div class="mm-kpi-icon clarity"><i class="bi bi-chat-quote"></i></div>
+            <div class="mm-kpi-value" id="kpi-clarity">–</div>
+            <div class="mm-kpi-label">Clarity Avg</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="mm-kpi-card glass-card">
+            <div class="mm-kpi-icon tone"><i class="bi bi-emoji-smile"></i></div>
+            <div class="mm-kpi-value" id="kpi-tone">–</div>
+            <div class="mm-kpi-label">Tone Avg</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="mm-kpi-card glass-card">
+            <div class="mm-kpi-icon overall"><i class="bi bi-trophy-fill"></i></div>
+            <div class="mm-kpi-value" id="kpi-overall">–</div>
+            <div class="mm-kpi-label">Overall Avg</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts row -->
+      <div class="row g-3 mb-4">
+        <!-- Line chart: score trends over turns -->
+        <div class="col-lg-8">
+          <div class="glass-card mm-chart-card">
+            <div class="mm-chart-title">
+              <i class="bi bi-activity"></i> Score Trends Over Time
+            </div>
+            <div class="mm-chart-wrap">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Radar chart: skill breakdown -->
+        <div class="col-lg-4">
+          <div class="glass-card mm-chart-card">
+            <div class="mm-chart-title">
+              <i class="bi bi-pentagon"></i> Skill Radar
+            </div>
+            <div class="mm-chart-wrap mm-chart-wrap--radar">
+              <canvas id="radarChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Score Ledger Table -->
+      <div class="glass-card mm-ledger-card">
+        <div class="mm-chart-title">
+          <i class="bi bi-table"></i> Granular Performance Ledger
+          <button id="refreshAnalyticsBtn" class="btn btn-sm mm-btn-ghost ms-auto">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table mm-ledger-table">
+            <thead>
+              <tr>
+                <th>Turn</th>
+                <th>Question Preview</th>
+                <th>Technical</th>
+                <th>Clarity</th>
+                <th>Tone</th>
+                <th>Overall</th>
+                <th>Feedback</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody">
+              <tr>
+                <td colspan="7" class="text-center mm-empty-state">
+                  <i class="bi bi-hourglass-split"></i> No data yet — complete a few turns to see your performance ledger.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       PANEL: PROFILE MANAGER
+       ====================================================== -->
+  <section id="panel-profile" class="mm-panel">
+    <div class="container-lg py-4">
+      <div class="mm-section-header">
+        <h2><i class="bi bi-person-circle mm-accent-icon"></i> Profile Manager</h2>
+        <p class="mm-section-sub">Personalise your interview experience — the agent uses this context to tailor questions</p>
+      </div>
+
+      <div class="row g-4">
+        <!-- Profile form -->
+        <div class="col-lg-7">
+          <div class="glass-card p-4">
+            <h5 class="mm-card-title mb-4"><i class="bi bi-person-badge"></i> Your Professional Profile</h5>
+            <form id="profileForm">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="mm-form-label">Full Name</label>
+                  <input type="text" class="mm-form-input form-control" id="pf-name" placeholder="e.g. Aryan Sharma" />
+                </div>
+                <div class="col-md-6">
+                  <label class="mm-form-label">Current Role / Year</label>
+                  <input type="text" class="mm-form-input form-control" id="pf-role" placeholder="e.g. Final Year B.Tech CSE" />
+                </div>
+                <div class="col-md-6">
+                  <label class="mm-form-label">Target Company/Sector</label>
+                  <select class="mm-form-input form-select" id="pf-sector">
+                    <option value="">Select target sector…</option>
+                    <option>Big 4 Tech (FAANG/MAANG)</option>
+                    <option>Indian IT (TCS, Infosys, Wipro)</option>
+                    <option>FinTech Startup</option>
+                    <option>Product-based SaaS</option>
+                    <option>Investment Banking / Quant</option>
+                    <option>Government / PSU (ISRO, DRDO)</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="mm-form-label">Experience Level</label>
+                  <select class="mm-form-input form-select" id="pf-experience">
+                    <option value="">Select level…</option>
+                    <option>Fresher (0–1 yr)</option>
+                    <option>Junior (1–3 yrs)</option>
+                    <option>Mid-level (3–6 yrs)</option>
+                    <option>Senior (6+ yrs)</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="mm-form-label">Primary Tech Stack</label>
+                  <input type="text" class="mm-form-input form-control" id="pf-stack" placeholder="e.g. Python, Java, React, Node.js, AWS" />
+                </div>
+                <div class="col-12">
+                  <label class="mm-form-label">Focus Topics for This Session</label>
+                  <div class="mm-chip-group" id="topicChips">
+                    <label class="mm-chip"><input type="checkbox" value="DSA"> DSA</label>
+                    <label class="mm-chip"><input type="checkbox" value="System Design"> System Design</label>
+                    <label class="mm-chip"><input type="checkbox" value="OOP"> OOP</label>
+                    <label class="mm-chip"><input type="checkbox" value="OS"> OS</label>
+                    <label class="mm-chip"><input type="checkbox" value="DBMS"> DBMS</label>
+                    <label class="mm-chip"><input type="checkbox" value="Networks"> Networks</label>
+                    <label class="mm-chip"><input type="checkbox" value="Behavioural"> Behavioural</label>
+                    <label class="mm-chip"><input type="checkbox" value="HR"> HR</label>
+                  </div>
+                </div>
+                <div class="col-12">
+                  <label class="mm-form-label">Brief Bio / Context for the Interviewer</label>
+                  <textarea class="mm-form-input form-control" id="pf-bio" rows="3"
+                    placeholder="e.g. I'm a CSE student with strong Python skills, completed 2 internships at startups, looking to crack Amazon SDE-1…"></textarea>
+                </div>
+              </div>
+              <div class="mt-4 d-flex gap-3">
+                <button type="submit" class="btn mm-btn-primary">
+                  <i class="bi bi-check2-circle me-2"></i>Save Profile
+                </button>
+                <button type="button" id="clearProfileBtn" class="btn mm-btn-ghost">
+                  <i class="bi bi-trash me-1"></i>Clear
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Tips & Rubric info panel -->
+        <div class="col-lg-5">
+          <div class="glass-card p-4 mb-3">
+            <h5 class="mm-card-title mb-3"><i class="bi bi-speedometer2"></i> Stress Level Guide</h5>
+            <div class="mm-stress-guide">
+              <div class="mm-stress-row">
+                <span class="mm-stress-emoji">😊</span>
+                <div>
+                  <div class="mm-stress-name">Friendly HR</div>
+                  <div class="mm-stress-desc">Behavioural & culture fit. STAR-method questions. Great for practice beginners.</div>
+                </div>
+              </div>
+              <div class="mm-stress-row">
+                <span class="mm-stress-emoji">💼</span>
+                <div>
+                  <div class="mm-stress-name">Standard Technical</div>
+                  <div class="mm-stress-desc">DSA, system design, OOP mix. Professional tone. Ideal for campus placements.</div>
+                </div>
+              </div>
+              <div class="mm-stress-row">
+                <span class="mm-stress-emoji">🔥</span>
+                <div>
+                  <div class="mm-stress-name">High-Stress Panel</div>
+                  <div class="mm-stress-desc">FAANG-level grilling. Complexity challenges. Rapid-fire. For the brave!</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card p-4">
+            <h5 class="mm-card-title mb-3"><i class="bi bi-clipboard2-check"></i> Evaluation Rubric</h5>
+            <div class="mm-rubric-list">
+              <div class="mm-rubric-item">
+                <div class="mm-rubric-dot tech"></div>
+                <div>
+                  <strong>Technical Correctness</strong>
+                  <div class="mm-rubric-desc">Accuracy, depth, and completeness of your technical answer (50% weight)</div>
+                </div>
+              </div>
+              <div class="mm-rubric-item">
+                <div class="mm-rubric-dot clarity"></div>
+                <div>
+                  <strong>Communication Clarity</strong>
+                  <div class="mm-rubric-desc">Structure, logical flow, and articulation of ideas (30% weight)</div>
+                </div>
+              </div>
+              <div class="mm-rubric-item">
+                <div class="mm-rubric-dot tone"></div>
+                <div>
+                  <strong>Tone & Composure</strong>
+                  <div class="mm-rubric-desc">Professionalism, confidence, and calmness under pressure (20% weight)</div>
+                </div>
+              </div>
+            </div>
+            <div class="mm-adaptive-info mt-3">
+              <i class="bi bi-info-circle-fill"></i>
+              <span><strong>Adaptive Pivot:</strong> Scores below 4/10 trigger automatic difficulty reduction. Scores above 8/10 escalate to harder questions.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ========================================================
+     TOAST NOTIFICATION
+     ======================================================== -->
+<div class="mm-toast-container" id="toastContainer">
+  <div class="mm-toast glass-card" id="toastEl">
+    <i class="bi bi-info-circle mm-toast-icon" id="toastIcon"></i>
+    <span id="toastMsg">Notification</span>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Main JS -->
+<script src="/static/js/app.js"></script>
+
+</body>
+</html>
